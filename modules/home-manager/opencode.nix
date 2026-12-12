@@ -9,8 +9,13 @@
       packages.opencode-in-container = pkgs.writeShellApplication {
         name = "opencode-in-container";
         text = ''
+          # Track the opencode version from nixpkgs so the container matches the
+          # host CLI and bumps along with the flake update. Override with
+          # OPENCODE_VERSION to pin or test another release.
+          OPENCODE_IMAGE="ghcr.io/anomalyco/opencode:''${OPENCODE_VERSION:-${pkgs.opencode.version}}"
+
           printf "Running opencode in a container with %s at /workspace\n" "$(pwd)"
-          printf "update opencode: %s\n" "podman pull ghcr.io/anomalyco/opencode:latest"
+          printf "update opencode: %s\n" "podman pull $OPENCODE_IMAGE"
 
           XDG_CONFIG_HOME="''${XDG_CONFIG_HOME:-$HOME/.config}"
           XDG_DATA_HOME="''${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -78,7 +83,7 @@
               --volume "$(pwd):/workspace" \
               --volume "$CONFIG_VOLUME:/root/.config/opencode" \
               --volume "$XDG_DATA_HOME/opencode:/root/.local/share/opencode" \
-              --workdir /workspace ghcr.io/anomalyco/opencode:latest "$@"
+              --workdir /workspace "$OPENCODE_IMAGE" "$@"
           else
             # Ephemeral container: copy config into a temp dir (resolving any
             # Nix-store symlinks) for this invocation only. Cleaned up on exit.
@@ -95,7 +100,7 @@
               --volume "$(pwd):/workspace" \
               --volume "$OPENCODE_CONFIG_TMP:/root/.config/opencode" \
               --volume "$XDG_DATA_HOME/opencode:/root/.local/share/opencode" \
-              --workdir /workspace ghcr.io/anomalyco/opencode:latest "$@"
+              --workdir /workspace "$OPENCODE_IMAGE" "$@"
           fi
         '';
       };
